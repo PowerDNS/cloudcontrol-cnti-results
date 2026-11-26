@@ -1,0 +1,52 @@
+# Rebuild the evidence index in README.md when evidence lands on the default
+# branch, and push it back. Pushes made with GITHUB_TOKEN start no workflow
+# runs, so the index commit cannot loop.
+#
+# If main is protected, allow both the evidence token's user (pushing from
+# GitLab CI) and github-actions[bot] (pushing here) to push to it directly.
+name: Update evidence index
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "cnti/**"
+      - "scripts/update_readme.py"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Like GitLab's resource_group: one index update at a time, none dropped.
+concurrency:
+  group: update-readme
+  cancel-in-progress: false
+
+jobs:
+  update-readme:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Regenerate and push README.md
+        env:
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Rebuild from the branch tip, not the triggering commit, so evidence
+          # pushed meanwhile is indexed too; retry if more lands before our push.
+          for attempt in 1 2 3; do
+            git fetch -q origin "$BRANCH"
+            git checkout -q -B "$BRANCH" "origin/$BRANCH"
+            python3 scripts/update_readme.py
+            if git diff --quiet -- README.md; then echo "Nothing to commit"; exit 0; fi
+            git commit -q -m "Update CNTi evidence index [skip ci]" -- README.md
+            if git push -q origin "HEAD:$BRANCH"; then exit 0; fi
+            echo "Push rejected (attempt $attempt), retrying from the new tip"
+          done
+          exit 1
