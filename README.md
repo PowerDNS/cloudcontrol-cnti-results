@@ -3,7 +3,8 @@
 Published [CNTi testsuite](https://github.com/lfn-cnti/testsuite) results. Each
 run's directory holds the results file, its JUnit report, the badge, and the
 in-toto Test Result statement (`cnti-evidence.json`), signed with the CI job's
-Sigstore identity where shown.
+Sigstore identity where shown, and `source.json`: the CloudControl tag, commit,
+pipeline and chart digests that were tested.
 
 Verify a signed result from its directory with:
 
@@ -11,7 +12,7 @@ Verify a signed result from its directory with:
 cosign verify-blob-attestation \
   --bundle <results>.yml.attestation.json \
   --type https://in-toto.io/attestation/test-result/v0.1 \
-  --certificate-identity-regexp '^https://gitlab.com/openxchange/pdns-cc/cloudcontrol//' \
+  --certificate-identity 'https://gitlab.com/openxchange/pdns-cc/cloudcontrol-cnti//.gitlab-ci.yml@refs/heads/main' \
   --certificate-oidc-issuer https://gitlab.com \
   <results>.yml
 ```

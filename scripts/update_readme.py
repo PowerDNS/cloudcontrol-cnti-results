@@ -16,7 +16,14 @@ END = "<!-- END CNTI EVIDENCE -->"
 
 
 def ref_of(pred, run_dir):
-    """The tag or branch the run tested, from the signing identity."""
+    """The tag or branch the run tested: from source.json, which the
+    cloudcontrol-cnti pipeline adds to the bundle, else the signing identity."""
+    try:
+        tag = json.loads((run_dir / "source.json").read_text()).get("tag")
+        if tag:
+            return "tag", tag
+    except (OSError, ValueError, AttributeError):
+        pass
     identity = (pred.get("cnti", {}).get("provenance") or {}).get("identity") or ""
     m = re.search(r"@refs/(tags|heads)/(.+)$", identity)
     if m:
